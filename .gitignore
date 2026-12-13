@@ -1,0 +1,35 @@
+# ── Dependencies (installed by npm / inside Docker) ──
+node_modules/
+**/node_modules/
+
+# ── Build output (rebuilt by the Dockerfile) ──
+dist/
+backend/public/admin/
+
+# ── Secrets and local settings (use .env.example as the template) ──
+.env
+.env.*
+!.env.example
+
+# ── Runtime data created by the running app ──
+backend/public/uploads/
+
+# ── Old / superseded files (data-export/ is the current content export) ──
+/tradition_maps.sql
+/uploads/
+/tradition_maps.zip
+/package-lock.json
+_to_delete/
+
+# ── Logs ──
+*.log
+npm-debug.log*
+
+# ── OS / editor junk ──
+.DS_Store
+*:Zone.Identifier
+*Zone.Identifier
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

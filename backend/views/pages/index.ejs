@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="el">
+<head><%- include('../partials/head') %></head>
+<body class="d-flex flex-column" style="min-height:100vh;">
+
+<%- include('../partials/header') %>
+
+<div id="map-wrapper">
+  <!-- Filter + Search overlay (top-center, horizontal) -->
+  <div id="filter-panel">
+    <input id="map-search" type="text" class="form-control form-control-sm"
+      placeholder="🔍 Αναζήτηση…" style="min-width:130px;border-radius:20px;" />
+    <div class="filter-sep"></div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="festival" id="f-festival" checked>
+      <label class="form-check-label" for="f-festival"><span class="badge badge-festival">Φεστιβάλ</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="museum" id="f-museum" checked>
+      <label class="form-check-label" for="f-museum"><span class="badge badge-museum">Μουσείο</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="church" id="f-church" checked>
+      <label class="form-check-label" for="f-church"><span class="badge badge-church">Εκκλησία</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="music" id="f-music" checked>
+      <label class="form-check-label" for="f-music"><span class="badge badge-music">Μουσική</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="dance" id="f-dance" checked>
+      <label class="form-check-label" for="f-dance"><span class="badge badge-dance">Χορός</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="food" id="f-food" checked>
+      <label class="form-check-label" for="f-food"><span class="badge badge-food">Φαγητό</span></label>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="custom" id="f-custom" checked>
+      <label class="form-check-label" for="f-custom"><span class="badge badge-custom">Άλλο</span></label>
+    </div>
+    <div class="filter-sep"></div>
+    <button id="locate-btn" class="btn btn-outline-dark btn-sm" style="border-radius:20px;white-space:nowrap;">
+      <i class="bi bi-crosshair me-1"></i>Κοντά μου
+    </button>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- "No results" hint -->
+  <div id="map-no-results" style="display:none;">
+    <i class="bi bi-search me-1"></i>Δεν βρέθηκαν αποτελέσματα για αυτή την αναζήτηση
+  </div>
+
+  <!-- Legend -->
+  <div id="map-legend">
+    <div class="fw-semibold mb-2"><i class="bi bi-info-circle me-1"></i>Υπόμνημα</div>
+    <div class="legend-row">
+      <span class="legend-symbol" style="background:#1d4ed8;">3</span>
+      <span>Μέρος &mdash; ο αριθμός δείχνει πόσες παραδόσεις έχει</span>
+    </div>
+    <div class="legend-row">
+      <span class="legend-symbol" style="background:#10b981;">5</span>
+      <span>Ομάδα μερών &mdash; ο αριθμός δείχνει πόσα μέρη περιέχει, το χρώμα την επικρατέστερη κατηγορία</span>
+    </div>
+    <div class="legend-cats">
+      <span><span class="legend-dot" style="background:#f59e0b;"></span>Φεστιβάλ</span>
+      <span><span class="legend-dot" style="background:#3b82f6;"></span>Μουσείο</span>
+      <span><span class="legend-dot" style="background:#8b5cf6;"></span>Εκκλησία</span>
+      <span><span class="legend-dot" style="background:#10b981;"></span>Μουσική</span>
+      <span><span class="legend-dot" style="background:#ef4444;"></span>Χορός</span>
+      <span><span class="legend-dot" style="background:#f97316;"></span>Φαγητό</span>
+      <span><span class="legend-dot" style="background:#6b7280;"></span>Άλλο</span>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div id="side-panel">
+    <div class="panel-header d-flex justify-content-between align-items-start">
+      <div>
+        <h5 id="sp-name" class="mb-1 fw-bold"></h5>
+        <small id="sp-region" class="text-muted"></small>
+      </div>
+      <button class="btn btn-sm btn-light ms-2 flex-shrink-0" id="sp-close">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="panel-body">
+      <p id="sp-desc" class="text-muted mb-3" style="font-size:0.9rem;"></p>
+      <h6 class="fw-semibold mb-2">Παραδόσεις</h6>
+      <div id="sp-traditions"></div>
+      <a id="sp-link" href="#" class="btn btn-dark btn-sm mt-3 w-100">
+        <i class="bi bi-arrow-right-circle me-1"></i>Δείτε Περισσότερα
+      </a>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+<script>
+const CAT_COLORS = {
+  festival:'#f59e0b', museum:'#3b82f6', church:'#8b5cf6',
+  music:'#10b981', dance:'#ef4444', food:'#f97316', custom:'#6b7280'
+};
+const CATEGORY_LABELS = {
+  festival:'Φεστιβάλ', museum:'Μουσείο', church:'Εκκλησία',
+  music:'Μουσική', dance:'Χορός', food:'Φαγητό', custom:'Άλλο'
+};
+
+const map = L.map('map', { zoomControl: true }).setView([38.5, 23.0], 6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// Cluster group — colored by dominant category of contained markers
+const clusterGroup = L.markerClusterGroup({
+  maxClusterRadius: 50,
+  iconCreateFunction: function(cluster) {
+    const counts = {};
+    cluster.getAllChildMarkers().forEach(m => {
+      (m._placeCategories || []).forEach(cat => { counts[cat] = (counts[cat]||0) + 1; });
+    });
+    const top = Object.entries(counts).sort((a,b) => b[1]-a[1])[0];
+    const color = top ? (CAT_COLORS[top[0]] || '#1d4ed8') : '#1d4ed8';
+    const n = cluster.getChildCount();
+    const sz = n < 10 ? 36 : n < 100 ? 42 : 50;
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${color};color:#fff;font-weight:700;font-size:${sz<42?13:15}px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;">${n}</div>`,
+      iconSize: [sz, sz], iconAnchor: [sz/2, sz/2]
+    });
+  }
+});
+map.addLayer(clusterGroup);
+
+let allPlaces = [], activeFilters = new Set(['festival','museum','church','music','dance','food','custom']);
+let searchQuery = '', markerMap = {}, userMarker = null, mapInitialized = false;
+
+// Side panel
+const panel = document.getElementById('side-panel');
+document.getElementById('sp-close').addEventListener('click', () => panel.classList.remove('open'));
+
+function openPanel(place) {
+  document.getElementById('sp-name').textContent = place.name;
+  document.getElementById('sp-region').textContent = place.region || '';
+  document.getElementById('sp-desc').textContent = place.description || '';
+  document.getElementById('sp-link').href = '/place/' + place.id;
+  const container = document.getElementById('sp-traditions');
+  container.innerHTML = '';
+  (place.traditions || []).forEach(t => {
+    const cat = t.category || 'custom';
+    const imgSrc = (t.images && t.images.length > 0) ? t.images[0] : (t.image || null);
+    container.innerHTML += `
+      <div class="tradition-card d-flex gap-2 align-items-start">
+        ${imgSrc ? `<img src="${imgSrc}" loading="lazy" onerror="this.style.display='none'" style="width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0;" />` : ''}
+        <div style="min-width:0;">
+          <span class="badge badge-${cat} mb-1">${CATEGORY_LABELS[cat]}</span>
+          <div class="fw-semibold">${t.name}</div>
+          <small class="text-muted">${(t.description||'').substring(0,100)}${(t.description||'').length>100?'…':''}</small>
+        </div>
+      </div>`;
+  });
+  panel.classList.add('open');
+}
+
+function placeCategories(place) {
+  return new Set((place.traditions||[]).map(t => t.category||'custom'));
+}
+
+function matchesSearch(place) {
+  if (!searchQuery) return true;
+  const q = searchQuery.toLowerCase();
+  if (place.name.toLowerCase().includes(q)) return true;
+  if ((place.region||'').toLowerCase().includes(q)) return true;
+  return (place.traditions||[]).some(t => (t.name||'').toLowerCase().includes(q));
+}
+
+function makeMarker(place) {
+  const count = (place.traditions||[]).length;
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="place-marker">${count}</div>`,
+    iconSize: [36,36], iconAnchor: [18,18]
+  });
+  const marker = L.marker([place.latitude, place.longitude], { icon });
+  // Store categories on marker so the cluster icon function can read them
+  marker._placeCategories = (place.traditions||[]).map(t => t.category||'custom');
+  marker.bindTooltip(place.name, { permanent:false, direction:'top', offset:[0,-20] });
+  marker.on('click', () => openPanel(place));
+  return marker;
+}
+
+function redrawMarkers() {
+  clusterGroup.clearLayers();
+  const visible = [];
+  allPlaces.forEach(place => {
+    const cats = placeCategories(place);
+    const show = [...cats].some(c => activeFilters.has(c)) && matchesSearch(place);
+    if (show) { clusterGroup.addLayer(markerMap[place.id]); visible.push(markerMap[place.id]); }
+  });
+  // "No results" hint (only when data exists but filters/search hide everything)
+  document.getElementById('map-no-results').style.display =
+    (allPlaces.length > 0 && visible.length === 0) ? '' : 'none';
+  // Fit bounds to visible markers (only after initial load, not on first draw)
+  if (mapInitialized && visible.length > 0) {
+    map.fitBounds(L.featureGroup(visible).getBounds().pad(0.15), { maxZoom: 12, animate: true });
+  }
+}
+
+async function loadPlaces() {
+  try {
+    const res = await fetch('/api/places');
+    allPlaces = await res.json();
+    allPlaces.forEach(p => { markerMap[p.id] = makeMarker(p); });
+    redrawMarkers();
+    mapInitialized = true; // enable fitBounds after first draw
+  } catch(e) { console.error('Failed to load places', e); }
+}
+
+// Category filters
+document.querySelectorAll('#filter-panel input[type=checkbox]').forEach(cb => {
+  cb.addEventListener('change', () => {
+    if (cb.checked) activeFilters.add(cb.value); else activeFilters.delete(cb.value);
+    redrawMarkers();
+  });
+});
+
+// Search
+document.getElementById('map-search').addEventListener('input', function() {
+  searchQuery = this.value.trim();
+  redrawMarkers();
+});
+
+// Locate me
+document.getElementById('locate-btn').addEventListener('click', () => {
+  if (!navigator.geolocation) return alert('Η γεωτοποθεσία δεν υποστηρίζεται από τον browser σας.');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    map.setView([lat, lng], 10);
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker([lat, lng], {
+      radius: 9, fillColor: '#ef4444', color: '#fff', weight: 3, fillOpacity: 1
+    }).addTo(map).bindPopup('📍 Εδώ βρίσκεστε').openPopup();
+  }, () => alert('Δεν ήταν δυνατή η εύρεση τοποθεσίας σας.'));
+});
+
+loadPlaces();
+</script>
+</body>
+</html>

@@ -68,6 +68,9 @@ async function start() {
     // Table doesn't exist yet — sync() already created it with the column
   }
 
+  // First start with an empty database: load the bundled content (see autoseed.js)
+  await require('./autoseed')(sequelize, Place, Tradition);
+
   app.listen(port, () => console.log(`Server listening on port ${port}`));
 }
 
